@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 漢字筆畫學習互動網</title>
+    <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5/dist/hanzi-writer.min.js"></script>
+    <script src="https://unpkg.com/pinyin-pro"></script>
+
+    <style>
+        /* 基本頁面樣式設定 */
+        body {
+            font-family: 'Microsoft JhengHei', Arial, sans-serif;
+            background-color: #f4f7f6;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 30px;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+
+        /* 輸入區域樣式 */
+        .input-container {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+
+        input[type="text"] {
+            font-size: 24px;
+            padding: 10px;
+            width: 80px;
+            text-align: center;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 18px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        button:hover {
+            background-color: #45a049;
+        }
+
+        /* 顯示區域樣式 */
+        .display-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+        }
+
+        /* 拼音顯示樣式 */
+        #pinyin-target {
+            font-size: 36px;
+            color: #d35400;
+            font-weight: bold;
+            margin-bottom: 15px;
+            min-height: 1.2em; /* 保持高度，避免跳動 */
+        }
+
+        /* 田字格容器樣式 */
+        #character-target {
+            /* 這裡不需要太多樣式，Hanzi Writer 會處理 SVG */
+            border-radius: 4px;
+        }
+        
+        /* 控制按鈕區域 */
+        .controls {
+            margin-top: 15px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .control-btn {
+            padding: 8px 15px;
+            font-size: 16px;
+            background-color: #2196F3;
+        }
+        .control-btn:hover {
+             background-color: #1976D2;
+        }
+
+    </style>
+</head>
+<body>
+
+    <h1>AI 漢字筆畫學習互動網</h1>
+
+    <div class="input-container">
+        <input type="text" id="charInput" maxlength="1" placeholder="輸">
+        <button id="renderBtn">開始學習</button>
+    </div>
+
+    <div class="display-container">
+        <div id="pinyin-target"></div>
+        
+        <div id="character-target"></div>
+        
+        <div class="controls">
+             <button id="replayBtn" class="control-btn" style="display: none;">重播筆畫</button>
+             <button id="quizBtn" class="control-btn" style="display: none;">測驗模式</button>
+        </div>
+    </div>
+
+    <script>
+        // 獲取 DOM 元素
+        const charInput = document.getElementById('charInput');
+        const renderBtn = document.getElementById('renderBtn');
+        const pinyinTarget = document.getElementById('pinyin-target');
+        const characterTarget = document.getElementById('character-target');
+        const replayBtn = document.getElementById('replayBtn');
+        const quizBtn = document.getElementById('quizBtn');
+
+        // 用於存儲 HanziWriter 的實例
+        let writer = null;
+
+        // 核心功能函數
+        async function renderCharacter() {
+            const char = charInput.value.trim();
+
+            // 1. 基本驗證
+            if (!char) {
+                alert("請輸入一個漢字！");
+                return;
+            }
+            // 簡單的正則表達式檢查是否為漢字 (包含基本區和擴展A區)
+            if (!/[\u4E00-\u9FFF\u3400-\u4DBF]/.test(char)) {
+                alert("請輸入有效的中文漢字。");
+                return;
+            }
+
+            // 2. 清除舊的內容
+            pinyinTarget.textContent = '';
+            characterTarget.innerHTML = '';
+            replayBtn.style.display = 'none';
+            quizBtn.style.display = 'none';
+
+            // 3. 獲取並顯示拼音 (使用 pinyin-pro)
+            // toneType: 'symbol' 顯示聲調符號 (例如: zì)
+            const pinyinResult = pinyinPro.pinyin(char, { toneType: 'symbol' });
+            pinyinTarget.textContent = pinyinResult;
+
+            // 4. 初始化 Hanzi Writer 並開始動畫
+            try {
+                // 創建新的 HanziWriter 實例
+                writer = HanziWriter.create('character-target', char, {
+                    width: 300,
+                    height: 300,
+                    padding: 20,
+                    showOutline: true, // 顯示底層灰色輪廓
+                    strokeAnimationSpeed: 1.5, // 筆畫速度 (默認1)
+                    delayBetweenStrokes: 200,  // 筆畫間的延遲 (毫秒)
+                    strokeColor: '#333333',    // 筆畫顏色
+                    radicalColor: '#e74c3c',   // 部首顏色 (如果資料庫支持)
+                    // 設定背景網格為田字格
+                    backgroundOpts: {
+                        showBackground: true,
+                        backgroundColor: '#fff',
+                        gridColor: '#ccc',
+                        gridSize: 2, // 2 表示田字格
+                    }
+                });
+
+                // 開始筆畫動畫
+                await writer.animateCharacter();
+                
+                // 動畫結束後顯示控制按鈕
+                replayBtn.style.display = 'inline-block';
+                quizBtn.style.display = 'inline-block';
+
+            } catch (error) {
+                console.error("Hanzi Writer 加載失敗:", error);
+                characterTarget.textContent = "無法加載該字的筆畫數據，請嘗試其他字。";
+            }
+        }
+
+        // 事件監聽器
+        renderBtn.addEventListener('click', renderCharacter);
+
+        // 允許按 Enter 鍵提交
+        charInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                renderCharacter();
+            }
+        });
+        
+        // 重播按鈕功能
+        replayBtn.addEventListener('click', () => {
+            if (writer) {
+                writer.animateCharacter();
+            }
+        });
+
+        // 測驗模式按鈕功能
+        quizBtn.addEventListener('click', () => {
+            if (writer) {
+                // 開啟測驗模式，讓用戶自己用滑鼠/手指寫
+                writer.quiz({
+                    on Mistake: function(strokeData) {
+                        console.log('寫錯了!');
+                    },
+                    onCorrectStroke: function(strokeData) {
+                        console.log('這筆寫對了!');
+                    },
+                    onComplete: function(summaryData) {
+                        console.log('測驗完成!');
+                        alert('太棒了！你完成了「' + charInput.value + '」字的書寫。');
+                    }
+                });
+            }
+        });
+
+    </script>
+</body>
+</html>
